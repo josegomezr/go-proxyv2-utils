@@ -3,23 +3,77 @@
 
 A Dirt-chip toolkit to pass around Proxy Protocol data.
 
+Disclaimer
+---
+
+Curl can do all of this since 2018 _(the haproxy protocol, ldap support goes way
+past that year...)_, as a matter of fact most of the tooling here can be
+summarized as:
+
+```bash
+# gp-curl
+
+curl --haproxy-protocol --connect-to "real-sni-host::127.0.0.1:${forwarded_port}" https://real-sni-host
+
+# gp-ldap
+curl --haproxy-protocol --connect-to "real-sni-host::127.0.0.1:${forwarded_port}" $(ldapurl -b "$BASE" -f "$LDAP_FILTER" -a "$LDAP_ATTRS" -h "real-sni-host" -s sub -S ldaps)")
+```
+
+The main differences are:
+
+- Limited support for curl's "magic" handling of CLI flags [special meanings on `-d` et all]
+- HAProxy protocol is the BINARY one (versus curl's V1 plain text version oen)
+
+For my intents and purposes, the only "problem" on curl's LDAP capabilities is
+the inability to control result sizes and timeouts, nothing really _critical_
+tbh.
+
+So, yes, curl can do it already, one should not rewrite curl, yadda yadda...
+what's the fun part about that? :D
+
+These tools are learning exercises, they'll be a limited subset of the gazilion
+curl command line switches, the interfaces are gonna slowly mutate to mimic
+curl's interface for me to gradually ending up using curl (as most of the world
+should), **but** with a better understanding of what's going on under the hood.
+
+---
+
+
 `gp-curl`
 ---
 
-A Curl-ish [not really, just a basic HTTP client for debugging purposes].
+A Curl-ish go HTTP client.
 
 Protocol Chain: Proxy v2 -> TLS (if applicable) -> HTTP.
 
 ```
 Usage of gp-curl:
-  -client-address address
+  -Gd name=value
+        Add  a  piece  of  data,  usually  a name=value pair, to the end of the URL query part.
+  -H 'header: value'
+        Http extra 'header: value' to include in the request
+  -I    Fetch the headers only.
+  -X method
+        Change the method to use for the request.
+  -d name=value
+        Send the specified name=value in the request body.
+  --data name=value
+        Send the specified name=value in the request body.
+  --haproxy-clientip address
         Client network address to send in the ProxyV2 header. Pass 'ipv4' for '192.0.2.1' [TEST-NET-1 as per RFC-1166/RFC-5737] and 'ipv6' for: '2001:db8:cafe:dead::' [Documentation address range as per RFC-3849] (default "ipv4")
-  -http-host string
-        HTTP host override
-  -sni ServerName
+  --haproxy-protocol
+        Send a HAProxy PROXY protocol v2 header at the beginning of the connection. (default true)
+  -i    Show response headers in the output.
+  --json data
+        Send the specified JSON data in the request body.
+  --request method
+        Change the method to use for the request.
+  --sni ServerName
         ServerName Override, when not provided the parsed url host is used
-  -url url
-        Proxyv2 receiver url. URL Scheme used here will determine whether to use TLS or not after the proxy protocol header. (default "127.0.0.1")
+  --url URL
+        Specify a URL to fetch or send data to. URL Scheme used here will determine whether to use TLS or not after the proxy protocol header. (default "127.0.0.1")
+  --url-query name=value
+        Add  a  piece  of  data,  usually  a name=value pair, to the end of the URL query part.
 ```
 
 `gp-ldap`
