@@ -13,21 +13,42 @@ summarized as:
 ```bash
 # gp-curl
 
-curl --haproxy-protocol --connect-to "real-sni-host::127.0.0.1:${forwarded_port}" https://real-sni-host
+curl --haproxy-protocol \
+    --connect-to "real-sni-host::127.0.0.1:${forwarded_port}" \
+    https://real-sni-host
 
 # gp-ldap
 LDAP_BASE=...
 LDAP_FILTER=...
 LDAP_ATTRS=...
-LDAP_URL="$(ldapurl -b "$LDAP_BASE" -f "$LDAP_FILTER" -a "$LDAP_ATTRS" -h "real-sni-host" -s sub -S ldaps)"
-curl --haproxy-protocol --connect-to "real-sni-host::127.0.0.1:${forwarded_port}" "$LDAP_URL"
+LDAP_URL="$(ldapurl -S ldaps -h "real-sni-host" \
+  -b "$LDAP_BASE" \
+  -f "$LDAP_FILTER" \
+  -a "$LDAP_ATTRS" \
+  -s sub)"
+
+curl --haproxy-protocol \
+  --connect-to "real-sni-host::127.0.0.1:${forwarded_port}" \
+  "$LDAP_URL"
 ```
 
-What curl can't do:
+So, yes, curl can do it already, one should not rewrite curl, yadda yadda...
+what's the fun part about that? :D
+
+These tools are learning exercises, they'll be a limited subset of the gazilion
+curl command line switches and ldapsearch switches, the interfaces try to mimic
+curl's.
+
+The end goal is having a better understanding of what's going on under the
+hood.
+
+What `curl` can't do:
 
 - Only LDAP bind (skip the search)
 - HAProxy protocol V2 (it exclusively uses V1)
 - Result size limits
+
+None of these are really _big_ problems, at worst "minor annoyances".
 
 What these tools can't do:
 
@@ -39,16 +60,6 @@ What these tools **can** do:
 - LDAP bind and skip search (just don't provide search filters and it'll stop there.)
 - Set the SNI directly as a separate flag (effectively avoid passing the `--connect-to` mapping)
 - Reuse the search base DN in the bind dn: just a minor annoyance when dealing with really long DN's.
-
-So, yes, curl can do it already, one should not rewrite curl, yadda yadda...
-what's the fun part about that? :D
-
-These tools are learning exercises, they'll be a limited subset of the gazilion
-curl command line switches and ldapsearch switches, the interfaces try to mimic
-curl's.
-
-The end goal is having a better understanding of what's going on under the
-hood.
 
 ---
 
