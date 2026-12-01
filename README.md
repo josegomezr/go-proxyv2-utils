@@ -57,23 +57,26 @@ Usage of gp-curl:
         Change the method to use for the request.
   -d name=value
         Send the specified name=value in the request body.
-  --data name=value
+  -data name=value
         Send the specified name=value in the request body.
-  --haproxy-clientip address
+  -haproxy-clientip address
         Client network address to send in the ProxyV2 header. Pass 'ipv4' for '192.0.2.1' [TEST-NET-1 as per RFC-1166/RFC-5737] and 'ipv6' for: '2001:db8:cafe:dead::' [Documentation address range as per RFC-3849] (default "ipv4")
-  --haproxy-protocol
-        Send a HAProxy PROXY protocol v2 header at the beginning of the connection. (default true)
+  -haproxy-protocol
+        Send a HAProxy PROXY protocol v2 header at the beginning of the connection.
   -i    Show response headers in the output.
-  --json data
+  -json data
         Send the specified JSON data in the request body.
-  --request method
+  -request method
         Change the method to use for the request.
-  --sni ServerName
+  -sni ServerName
         ServerName Override, when not provided the parsed url host is used
-  --url URL
+  -url URL
         Specify a URL to fetch or send data to. URL Scheme used here will determine whether to use TLS or not after the proxy protocol header. (default "127.0.0.1")
-  --url-query name=value
+  -url-query name=value
         Add  a  piece  of  data,  usually  a name=value pair, to the end of the URL query part.
+  -v    Output verbose information during the operation. Useful for debugging and seeing what's going on under the hood.
+  -verbose
+        Output verbose information during the operation. Useful for debugging and seeing what's going on under the hood.
 ```
 
 `gp-ldap`
@@ -85,29 +88,40 @@ Protocol Chain: Proxy v2 -> TLS (if needed) -> LDAP.
 
 ```
 Usage of gp-ldap:
-  -base DN
-        Base DN
-  -binddn dn
+  -D dn
         Bind dn used for the Simple Bind
-  -bindpw password
-        Bind password for the Simple Bind
-  -client-address address
+  -H url
+        Proxyv2 receiver url. URL Scheme used here will determine whether to use TLS or not after the proxy protocol header. (default "ldap://127.0.0.1")
+  -b basedn
+        basedn for search
+  -haproxy-clientip address
         Client network address to send in the ProxyV2 header. Pass 'ipv4' for '192.0.2.1' [TEST-NET-1 as per RFC-1166/RFC-5737] and 'ipv6' for: '2001:db8:cafe:dead::' [Documentation address range as per RFC-3849] (default "ipv4")
+  -haproxy-protocol
+        Send a HAProxy PROXY protocol v2 header at the beginning of the connection.
+  -l limit
+        time limit in seconds. No words accepted
+  -s scope
+        Search scope. Allowed values: sub, base, one (default "sub")
   -search-base DN
         Search Base DN. When '-use-base-for-dns' is defined, '-base' is appended
   -search-fields string
         Search fields. Defaults to 1.1 [operational attrs] (default "1.1")
   -search-filter string
         Search filter
-  -sizelimit int
-        Result size limit (default 1) (default 1)
   -sni ServerName
         ServerName Override, when not provided the parsed url host is used
-  -timelimit int
-        Time limit (default 5) (default 5)
+  -u user:password
+        Auth (curl style) user:password.
   -url url
         Proxyv2 receiver url. URL Scheme used here will determine whether to use TLS or not after the proxy protocol header. (default "127.0.0.1")
   -use-base-for-dns
-        Suffix all DNs involved in the transaction with the base DN. default: true (default true)
+        Suffix all DNs involved in the transaction with the base DN (default false)
+  -v    Output verbose information during the operation. Useful for debugging and seeing what's going on under the hood.
+  -verbose
+        Output verbose information during the operation. Useful for debugging and seeing what's going on under the hood.
+  -w password
+        Bind password for the Simple Bind
+  -z limit
+        Result size limit (default 1)
 ```
 

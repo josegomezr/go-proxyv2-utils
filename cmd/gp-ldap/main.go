@@ -16,9 +16,22 @@ import (
 	proxyproto "github.com/pires/go-proxyproto"
 )
 
+// CONSTANTS
+const DEFAULT_CLIENTIP_V4 = "192.0.2.1"
+const DEFAULT_CLIENTIP_V6 = "2001:db8:cafe:dead::"
+
+// / CONSTANTS
+
+// CUSTOM TYPES
+// / CUSTOM TYPES
+
+// GLOBAL OBJS
 var logger *log.Logger
 var errLogger *log.Logger
 
+// / GLOBAL OBJS
+
+// FLAGS
 var clientAddress string
 var rawUrl string
 var sni string
@@ -31,42 +44,41 @@ var filter string
 var sizelimit int
 var timelimit int
 var useBaseInDns bool
-var skipProxy bool
+var doProxyV2 bool
 var verbose bool
+var curlStyleUser string
+var scope string
 
-var defaultIpv4 = "192.0.2.1"
-var defaultIpv6 = "2001:db8:cafe:dead::"
+// / FLAGS
 
 func init() {
-	flag.StringVar(&rawUrl, "H", "127.0.0.1", "Proxyv2 receiver `url`. URL Scheme used here will determine whether to use TLS or not after the proxy protocol header.")
+		// COMMON FLAGS
+	flag.StringVar(&rawUrl, "url", "127.0.0.1", "Proxyv2 receiver `url`. URL Scheme used here will determine whether to use TLS or not after the proxy protocol header.")
 	flag.StringVar(&sni, "sni", "", "`ServerName` Override, when not provided the parsed url host is used")
-	flag.StringVar(&clientAddress, "client-address", "ipv4", "Client network `address` to send in the ProxyV2 header. Pass 'ipv4' for '192.0.2.1' [TEST-NET-1 as per RFC-1166/RFC-5737] and 'ipv6' for: '2001:db8:cafe:dead::' [Documentation address range as per RFC-3849]")
+	flag.BoolVar(&doProxyV2, "haproxy-protocol", false, "Send a HAProxy PROXY protocol v2 header at the beginning of the connection.")
+	flag.BoolVar(&verbose, "v", false, "Output verbose information during the operation. Useful for debugging and seeing what's going on under the hood.")
+	flag.BoolVar(&verbose, "verbose", false, "Output verbose information during the operation. Useful for debugging and seeing what's going on under the hood.")
+	flag.StringVar(&clientAddress, "haproxy-clientip", "ipv4", "Client network `address` to send in the ProxyV2 header. Pass 'ipv4' for '192.0.2.1' [TEST-NET-1 as per RFC-1166/RFC-5737] and 'ipv6' for: '2001:db8:cafe:dead::' [Documentation address range as per RFC-3849]")
+	// / COMMON FLAGS
 
-	flag.BoolVar(&skipProxy, "skip-proxy", false, "Wrap comms in Proxy header (default: true)")
+	flag.StringVar(&rawUrl, "H", "ldap://127.0.0.1", "Proxyv2 receiver `url`. URL Scheme used here will determine whether to use TLS or not after the proxy protocol header.")
+
+	flag.BoolVar(&useBaseInDns, "use-base-for-dns", false, "Suffix all DNs involved in the transaction with the base DN (default false)")
+	flag.IntVar(&sizelimit, "z", 1, "Result size `limit`")
+	flag.IntVar(&timelimit, "l", 0, "time `limit` in seconds. No words accepted")
+	flag.StringVar(&baseDn, "b", "", "`basedn` for search")
 	flag.StringVar(&bindDn, "D", "", "Bind `dn` used for the Simple Bind")
 	flag.StringVar(&bindPw, "w", "", "Bind `password` for the Simple Bind")
+	flag.StringVar(&curlStyleUser, "u", "", "Auth (curl style) `user:password`.")
 	flag.StringVar(&fields, "search-fields", "1.1", "Search fields. Defaults to 1.1 [operational attrs]")
-	flag.StringVar(&searchBase, "search-base", "", "Search Base `DN`. When '-use-base-for-dns' is defined, '-base' is appended")
-	flag.StringVar(&baseDn, "b", "", "Base `DN`")
-	flag.BoolVar(&useBaseInDns, "use-base-for-dns", true, "Suffix all DNs involved in the transaction with the base DN. default: true")
 	flag.StringVar(&filter, "search-filter", "", "Search filter")
-	flag.IntVar(&sizelimit, "z", 1, "Result size limit (default 1)")
-	flag.BoolVar(&verbose, "v", false, "Verbose")
+	flag.StringVar(&scope, "s", "sub", "Search `scope`. Allowed values: sub, base, one")
+	flag.StringVar(&searchBase, "search-base", "", "Search Base `DN`. When '-use-base-for-dns' is defined, '-base' is appended")
 
+	// Log initialization
 	lflags := log.LstdFlags & ^(log.Ldate | log.Ltime)
-
 	logger = log.New(os.Stdout, "", lflags)
 	errLogger = log.New(os.Stderr, "", lflags)
-}
-
-func errPrint(msg string, v ...any) {
-	if verbose {
-		errLogger.Printf(msg, v...)
-	}
-}
-
-func shouldTLS(scheme string) bool {
-	return scheme == "ldaps"
 }
 
 func ensurePort(port string, scheme string) string {
@@ -79,6 +91,16 @@ func ensurePort(port string, scheme string) string {
 	return "389"
 }
 
+func errPrint(msg string, v ...any) {
+	if verbose {
+		errLogger.Printf(msg, v...)
+	}
+}
+
+func shouldTLS(scheme string) bool {
+	return scheme == "ldaps"
+}
+
 func makeConn(host string, port string, doTls bool, sni string) net.Conn {
 	errPrint("* Starting connection to %q port %s", host, port)
 	conn, err := net.Dial("tcp", net.JoinHostPort(host, port))
@@ -88,10 +110,10 @@ func makeConn(host string, port string, doTls bool, sni string) net.Conn {
 	errPrint("* Connected to %q port %s", host, port)
 
 	if clientAddress == "ipv4" {
-		clientAddress = defaultIpv4
+		clientAddress = DEFAULT_CLIENTIP_V4
 	}
 	if clientAddress == "ipv6" {
-		clientAddress = defaultIpv6
+		clientAddress = DEFAULT_CLIENTIP_V6
 	}
 
 	ip := net.ParseIP(clientAddress)
@@ -110,7 +132,7 @@ func makeConn(host string, port string, doTls bool, sni string) net.Conn {
 		DestinationAddr:   conn.RemoteAddr(),
 	}
 
-	if !skipProxy {
+	if doProxyV2 {
 		fmt.Fprintf(os.Stderr, "* ProxyV2 - header. Source=%s. Dest=%s\n", sourceaddr.String(), header.DestinationAddr.String())
 		if _, err := header.WriteTo(conn); err != nil {
 			logger.Fatalf("< Error writing Proxyv2 header: %s", err)
@@ -130,7 +152,7 @@ func makeConn(host string, port string, doTls bool, sni string) net.Conn {
 				logger.Fatalf(err.Error())
 			}
 
-			if !skipProxy {
+			if doProxyV2 {
 				logger.Printf("< Hint: Proxy header was written first, maybe host doesn't want proxy?")
 			}
 			logger.Fatalf("SSL: %s", err)
@@ -195,6 +217,11 @@ func parseUrl(rawUrl string) *url.URL {
 	if err != nil {
 		logger.Fatalf("url.Parse(%s): Error parsing -url: %s", rawUrl, err)
 	}
+
+	if parsedUrl.Path != "" && baseDn == "" {
+		baseDn = parsedUrl.Path[1:]
+	}
+
 	switch parsedUrl.Scheme {
 	case "ldap":
 		fallthrough
@@ -206,6 +233,30 @@ func parseUrl(rawUrl string) *url.URL {
 	}
 }
 
+func parseLdapUrl(rawUrl string) *url.URL {
+	urlWithoutQS, rest, found := strings.Cut(rawUrl, "?")
+	if !found {
+		return parseUrl(urlWithoutQS)
+	}
+
+	_attrs, rest, found := strings.Cut(rest, "?")
+	if fields == "" && _attrs != "" {
+		fields = _attrs
+	}
+
+	_scope, rest, found := strings.Cut(rest, "?")
+	if scope == "" && _scope != "" {
+		scope = _scope
+	}
+
+	_filter, rest, found := strings.Cut(rest, "?")
+	if filter == "" && _filter != "" {
+		filter = _filter
+	}
+
+	return parseUrl(urlWithoutQS)
+}
+
 func ensurefilter(filter string) {
 	_, err := ldap.CompileFilter(filter)
 	if err != nil {
@@ -215,14 +266,24 @@ func ensurefilter(filter string) {
 
 func main() {
 	flag.Parse()
-	parsedUrl := parseUrl(rawUrl)
+	parsedUrl := parseLdapUrl(rawUrl)
 	ensurefilter(filter)
+
+	if curlStyleUser != "" && (bindPw != "" || bindDn != "") {
+		errLogger.Fatalf("Can't use -u and -W/-D together")
+	}
 
 	host := parsedUrl.Hostname()
 	port := ensurePort(parsedUrl.Port(), parsedUrl.Scheme)
 	doTls := shouldTLS(parsedUrl.Scheme)
 	if doTls && sni == "" {
 		sni = host
+	}
+
+	if curlStyleUser != "" {
+		u, pw, _ := strings.Cut(curlStyleUser, ":")
+		bindDn = u
+		bindPw = pw
 	}
 
 	conn := makeConn(host, port, doTls, sni)

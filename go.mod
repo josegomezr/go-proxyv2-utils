@@ -1,10 +1,10 @@
 module github.com/josegomezr/go-proxyv2-utils
 
-go 1.27.2
+go 1.26.1
 
 require (
 	github.com/go-ldap/ldap/v3 v3.4.15
-	github.com/pires/go-proxyproto v0.16.0
+	github.com/pires/go-proxyproto v0.15.0
 )
 
 require (
