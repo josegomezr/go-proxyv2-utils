@@ -16,25 +16,39 @@ summarized as:
 curl --haproxy-protocol --connect-to "real-sni-host::127.0.0.1:${forwarded_port}" https://real-sni-host
 
 # gp-ldap
-curl --haproxy-protocol --connect-to "real-sni-host::127.0.0.1:${forwarded_port}" $(ldapurl -b "$BASE" -f "$LDAP_FILTER" -a "$LDAP_ATTRS" -h "real-sni-host" -s sub -S ldaps)")
+LDAP_BASE=...
+LDAP_FILTER=...
+LDAP_ATTRS=...
+LDAP_URL="$(ldapurl -b "$LDAP_BASE" -f "$LDAP_FILTER" -a "$LDAP_ATTRS" -h "real-sni-host" -s sub -S ldaps)"
+curl --haproxy-protocol --connect-to "real-sni-host::127.0.0.1:${forwarded_port}" "$LDAP_URL"
 ```
 
-The main differences are:
+What curl can't do:
 
-- Limited support for curl's "magic" handling of CLI flags [special meanings on `-d` et all]
-- HAProxy protocol is the BINARY one (versus curl's V1 plain text version oen)
+- Only LDAP bind (skip the search)
+- HAProxy protocol V2 (it exclusively uses V1)
+- Result size limits
 
-For my intents and purposes, the only "problem" on curl's LDAP capabilities is
-the inability to control result sizes and timeouts, nothing really _critical_
-tbh.
+What these tools can't do:
+
+- curl-style "magic" handling of CLI flags [special meanings on `-d` and `--url-values`]
+
+What these tools **can** do:
+
+- HAProxy protocol v2 (the BINARY version).
+- LDAP bind and skip search (just don't provide search filters and it'll stop there.)
+- Set the SNI directly as a separate flag (effectively avoid passing the `--connect-to` mapping)
+- Reuse the search base DN in the bind dn: just a minor annoyance when dealing with really long DN's.
 
 So, yes, curl can do it already, one should not rewrite curl, yadda yadda...
 what's the fun part about that? :D
 
 These tools are learning exercises, they'll be a limited subset of the gazilion
-curl command line switches, the interfaces are gonna slowly mutate to mimic
-curl's interface for me to gradually ending up using curl (as most of the world
-should), **but** with a better understanding of what's going on under the hood.
+curl command line switches and ldapsearch switches, the interfaces try to mimic
+curl's.
+
+The end goal is having a better understanding of what's going on under the
+hood.
 
 ---
 
@@ -44,7 +58,7 @@ should), **but** with a better understanding of what's going on under the hood.
 
 A Curl-ish go HTTP client.
 
-Protocol Chain: Proxy v2 -> TLS (if applicable) -> HTTP.
+The interface is a close limited copy of curl's HTTP-related cli flags.
 
 ```
 Usage of gp-curl:
@@ -83,6 +97,8 @@ Usage of gp-curl:
 ---
 
 An LDAP-Search-ish tool. It performs simplebinds and optionally a search.
+
+The interface is a mix between `curl` cli flags and `ldapsearch` cli flags.
 
 Protocol Chain: Proxy v2 -> TLS (if needed) -> LDAP.
 
@@ -124,4 +140,3 @@ Usage of gp-ldap:
   -z limit
         Result size limit (default 1)
 ```
-
