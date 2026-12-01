@@ -348,7 +348,5 @@ func doHTTP(conn net.Conn, httpHost string, parsedUrl url.URL) {
 		}
 	}
 
-	if showheaders {
-		io.Copy(os.Stdout, resp.Body)
-	}
+	io.Copy(os.Stdout, resp.Body)
 }
